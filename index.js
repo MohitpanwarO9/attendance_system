@@ -16,13 +16,16 @@ app.use(bodyParser.json());
 
 // Add a student (only once)
 app.post("/students", (req, res) => {
-  const { name } = req.body;
-  if (!name || !name.trim()) {
-    return res.status(400).json({ error: "Name is required" });
+  const { roll, name } = req.body;
+
+  if (!roll || !name) {
+    return res.status(400).json({ error: "roll and name are required" });
   }
-  addStudent(name.trim());
+
+  addStudent(roll, name);
   res.json({ success: true });
 });
+
 
 // Get all students
 app.get("/students", (req, res) => {

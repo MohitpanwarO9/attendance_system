@@ -3,18 +3,18 @@ const path = require("path");
 
 const FILE_PATH = path.join(__dirname, "attendance.csv");
 
-// Ensure file exists with just "name" header
+// Ensure file exists with initial header: roll,name
 function initFile() {
   if (!fs.existsSync(FILE_PATH)) {
-    fs.writeFileSync(FILE_PATH, "name\n", "utf8");
+    fs.writeFileSync(FILE_PATH, "roll,name\n", "utf8");
   }
 }
 
-// Read CSV into { header: [], rows: [{ name, cols: [...] }] }
+// Read CSV file
 function readCsv() {
   initFile();
   const data = fs.readFileSync(FILE_PATH, "utf8").trim();
-  if (!data) return { header: ["name"], rows: [] };
+  if (!data) return { header: ["roll", "name"], rows: [] };
 
   const lines = data.split("\n");
   const header = lines[0].split(",");
@@ -23,90 +23,86 @@ function readCsv() {
     if (!line.trim()) return null;
     const parts = line.split(",");
     return {
-      name: parts[0],
-      cols: parts.slice(1),
+      roll: parts[0],
+      name: parts[1],
+      cols: parts.slice(2)
     };
   }).filter(Boolean);
 
   return { header, rows };
 }
 
-// Write CSV back
+// Write CSV back to file
 function writeCsv({ header, rows }) {
   const lines = [];
   lines.push(header.join(","));
   for (const row of rows) {
-    const line = [row.name, ...row.cols].join(",");
+    const line = [row.roll, row.name, ...row.cols].join(",");
     lines.push(line);
   }
   fs.writeFileSync(FILE_PATH, lines.join("\n"), "utf8");
 }
 
-// Add student (once)
-function addStudent(name) {
+// Add student once (roll + name)
+function addStudent(roll, name) {
   const { header, rows } = readCsv();
-  if (rows.find(r => r.name === name)) {
-    return; // already exists
+
+  // avoid duplicates
+  if (rows.find(r => r.roll == roll)) {
+    return;
   }
-  const numDateCols = header.length - 1; // exclude "name"
-  const cols = Array(numDateCols).fill(""); // empty for past days
-  rows.push({ name, cols });
+
+  const numDateCols = header.length - 2; // roll,name are fixed
+  const cols = Array(numDateCols).fill("");
+
+  rows.push({ roll, name, cols });
   writeCsv({ header, rows });
 }
 
-// Get list of all students
 function getStudents() {
   const { rows } = readCsv();
-  return rows.map(r => r.name);
+  return rows.map(r => ({ roll: r.roll, name: r.name }));
 }
 
 // Ensure date column exists
 function ensureDateColumn(dateStr) {
-  const csv = readCsv();
-  let { header, rows } = csv;
+  let { header, rows } = readCsv();
 
   if (!header.includes(dateStr)) {
     header.push(dateStr);
-    // Extend each row with empty value for this new date
     rows = rows.map(r => ({
-      name: r.name,
-      cols: [...r.cols, ""],
+      ...r,
+      cols: [...r.cols, ""]
     }));
     writeCsv({ header, rows });
   }
 }
 
-// Save attendance for a given date
-// records = [{ name: "Alice", status: "P" }, ...]
+// Save attendance
 function saveAttendance(dateStr, records) {
-  const csv = readCsv();
-  let { header, rows } = csv;
+  let { header, rows } = readCsv();
 
-  // Ensure date column
   if (!header.includes(dateStr)) {
     header.push(dateStr);
     rows = rows.map(r => ({
-      name: r.name,
-      cols: [...r.cols, ""],
+      ...r,
+      cols: [...r.cols, ""]
     }));
   }
 
-  const dateIndex = header.indexOf(dateStr) - 1; // -1 because cols excludes "name"
+  const dateIndex = header.indexOf(dateStr) - 2; // skip roll,name
 
-  // Make lookup from name -> status
   const statusMap = {};
   for (const rec of records) {
-    statusMap[rec.name] = rec.status;
+    statusMap[rec.roll] = rec.status; // map by roll number
   }
 
-  // Update rows
   rows = rows.map(r => {
-    // Ensure cols length matches header-1
-    while (r.cols.length < header.length - 1) {
+    while (r.cols.length < header.length - 2) {
       r.cols.push("");
     }
-    if (statusMap[r.name] !== undefined) {
-      r.cols[dateIndex] = statusMap[r.name];
+    if (statusMap[r.roll] !== undefined) {
+      r.cols[dateIndex] = statusMap[r.roll];
     }
     return r;
   });
@@ -114,22 +110,24 @@ function saveAttendance(dateStr, records) {
   writeCsv({ header, rows });
 }
 
-// Get attendance for specific date
 function getAttendanceForDate(dateStr) {
   const { header, rows } = readCsv();
   const dateIndex = header.indexOf(dateStr);
+
   if (dateIndex === -1) {
-    // No attendance recorded yet
     return rows.map(r => ({
+      roll: r.roll,
       name: r.name,
-      status: "",
+      status: ""
     }));
   }
-  const idx = dateIndex - 1; // inside cols
+
+  const idx = dateIndex - 2;
 
   return rows.map(r => ({
+    roll: r.roll,
     name: r.name,
-    status: r.cols[idx] || "",
+    status: r.cols[idx] || ""
   }));
 }
 
