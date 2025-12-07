@@ -10,6 +10,7 @@ const {
 
 const app = express();
 const PORT = 4000;
+const path = require("path");
 
 app.use(cors());
 app.use(bodyParser.json());
@@ -56,4 +57,9 @@ app.post("/attendance", (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Backend running on http://localhost:${PORT}`);
+});
+
+app.get("/download-csv", (req, res) => {
+  const filePath = path.join(__dirname, "attendance.csv");
+  res.download(filePath, "attendance.csv"); // filename for the download
 });
